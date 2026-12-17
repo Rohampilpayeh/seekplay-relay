@@ -131,11 +131,20 @@ function pairSockets(room, ws, role, slot) {
     if (role === "host") {
       if (room.hosts.get(slot) === ws) room.hosts.delete(slot);
       const guest = room.guests.get(slot);
-      if (guest) safeClose(guest, code, reason);
+      if (guest) {
+        // Data frames are binary, so this text frame is unambiguous relay
+        // control for the app. Render's proxy does not reliably forward a
+        // server-initiated close, but it forwards this message immediately.
+        sendJson(guest, { type: "peer_closed", reason: code === 1011 ? "relay_error" : "peer_disconnected" });
+        safeClose(guest, code, reason);
+      }
     } else {
       if (room.guests.get(slot) === ws) room.guests.delete(slot);
       const host = room.hosts.get(slot);
-      if (host) safeClose(host, code, reason);
+      if (host) {
+        sendJson(host, { type: "peer_closed", reason: code === 1011 ? "relay_error" : "peer_disconnected" });
+        safeClose(host, code, reason);
+      }
     }
   };
   ws.on("close", () => drop(1001, "peer disconnected"));
