@@ -62,17 +62,19 @@ function touch(room) {
 }
 
 function safeClose(ws, code, reason) {
-  // Render's proxy does not reliably forward a server-initiated WebSocket close
-  // handshake to the client; the peer only disconnects once the origin socket
-  // is gone. Flush any queued error frame, then tear the socket down so the
-  // peer sees the disconnect promptly instead of hanging until a heartbeat.
+  // Do not close/terminate immediately. Render's proxy holds back the last
+  // outbound message for several seconds when the origin socket goes away, and
+  // it does not reliably forward a server-initiated close handshake at all.
+  // The text control frame sent before this call is what tells the app to
+  // disconnect; leave the socket for the client to close, with a bounded
+  // fallback for clients that never do.
   const timer = setTimeout(() => {
     try {
       ws.terminate();
     } catch {
       // Already gone.
     }
-  }, 250);
+  }, 15000);
   timer.unref();
 }
 
