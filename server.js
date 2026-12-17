@@ -120,6 +120,7 @@ function pairSockets(room, ws, role, slot) {
 
   const drop = (code, reason) => {
     touch(room);
+    console.log(`close ${role} slot=${slot} -> ${code} ${reason}`);
     room.pending.delete(slot);
     if (role === "host") {
       if (room.hosts.get(slot) === ws) room.hosts.delete(slot);
@@ -246,6 +247,7 @@ server.on("upgrade", (req, socket, head) => {
 
   wss.handleUpgrade(req, socket, head, (ws) => {
     touch(room);
+    console.log(`open ${role} room=${code} slot=${slot}`);
     ws.isAlive = true;
     ws.on("pong", () => {
       ws.isAlive = true;
@@ -263,11 +265,13 @@ server.on("upgrade", (req, socket, head) => {
           sendJson(ws, { type: "guest", slot: guestSlot });
         }
       }
-      ws.on("close", () => {
+      ws.on("close", (closeCode) => {
+        console.log(`close control room=${code} code=${closeCode}`);
         room.controls.delete(ws);
         touch(room);
       });
-      ws.on("error", () => {
+      ws.on("error", (error) => {
+        console.log(`error control room=${code}: ${error.message}`);
         room.controls.delete(ws);
         touch(room);
       });
