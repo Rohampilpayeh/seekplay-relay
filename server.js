@@ -68,6 +68,18 @@ function safeClose(ws, code, reason) {
   } catch {
     // The socket is already closing.
   }
+  // Some proxies (including Render's) only finish a server-initiated close once
+  // the origin socket goes away. Give the close handshake a brief chance, then
+  // tear the socket down so the peer sees the disconnect promptly instead of
+  // hanging until the next heartbeat.
+  const timer = setTimeout(() => {
+    try {
+      ws.terminate();
+    } catch {
+      // Already gone.
+    }
+  }, 400);
+  timer.unref();
 }
 
 function sendJson(ws, value) {
